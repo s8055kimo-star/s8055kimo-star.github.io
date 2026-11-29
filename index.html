@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Life Slider 1到99歲</title>
+<script src="https://sdk.minepi.com/pi-sdk.js"></script>
+</head>
+<body style="text-align:center;font-family:sans-serif;padding:20px">
+<h1>Life Slider<br>1歲到99歲</h1>
+<p>上傳一張照片，拉動看自己 1 到 99 歲</p>
+<input type="file" id="up" accept="image/*"><br>
+<img id="photo" style="width:90%;max-width:360px;border-radius:16px;margin:12px 0;display:none">
+<div id="age" style="font-size:32px;font-weight:bold">20 歲 - 免費試看</div>
+<input type="range" id="slider" min="1" max="99" step="3" value="20" style="width:90%">
+<p id="msg">20歲免費看，其他年齡付 1 Pi 解鎖</p>
+<button id="payBtn" style="font-size:22px;padding:14px 22px;border-radius:12px;background:#6d28d9;color:#fff;border:none">付 1 Pi 解鎖全部 (Testnet)</button>
+<p id="status">還沒解鎖</p>
+<script>
+Pi.init({version:"2.0", sandbox:true});
+let unlocked=false;
+let img=document.getElementById('photo');
+document.getElementById('up').onchange=function(e){let f=e.target.files[0]; if(!f) return; img.src=URL.createObjectURL(f); img.style.display='block';};
+document.getElementById('slider').oninput=function(){let a=this.value; document.getElementById('age').innerText=a+" 歲"; if(a=="20"){document.getElementById('msg').innerText="20歲免費看";} else if(!unlocked){document.getElementById('msg').innerText=a+"歲要先解鎖，付 1 Pi 就可以看全部";} else{document.getElementById('msg').innerText=a+"歲 - 已解鎖";} img.style.filter="grayscale("+Math.min(a*0.8,70)+"%) brightness("+(100-a*0.2)+"%)";};
+document.getElementById('payBtn').onclick=async function(){try{await Pi.authenticate(['payments'],()=>{}); await Pi.createPayment({amount:1,memo:"Life Slider 解鎖全部",metadata:{type:"unlock"}},{onReadyForServerApproval:function(id){document.getElementById('status').innerText="等伺服器確認...";},onReadyForServerCompletion:function(id,tx){document.getElementById('status').innerText="付款完成！"; unlocked=true; document.getElementById('msg').innerText="已解鎖，拉動看 1 到 99 歲";},onCancel:function(id){document.getElementById('status').innerText="你取消了付款";},onError:function(e){document.getElementById('status').innerText="付款錯誤："+e;}});}catch(e){document.getElementById('status').innerText="需要用 Pi Browser 打開："+e;}};
+</script>
+</body>
+</html>
