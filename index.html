@@ -1,38 +1,539 @@
-
 <!DOCTYPE html>
 <html lang="zh-Hant">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Life Slider 1到99歲</title>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Life Slider — 看見你的一生</title>
 <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+<style>
+  :root{--bg:#14101f;--card:#211a33;--accent:#8b5cf6;--accent2:#f59e0b;--text:#f5f2ff;--muted:#b8aed6}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;min-height:100vh;padding:16px}
+  .wrap{max-width:480px;margin:0 auto}
+  h1{font-size:26px;text-align:center;margin:8px 0 4px}
+  .sub{text-align:center;color:var(--muted);font-size:14px;margin-bottom:16px}
+  .stage{position:relative;width:100%;aspect-ratio:3/4;background:var(--card);border-radius:20px;overflow:hidden}
+  .stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .stage .placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--muted);text-align:center;padding:20px}
+  .lock{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(20,16,31,.35);backdrop-filter:blur(2px);text-align:center;padding:20px}
+  .lock .big{font-size:44px}
+  .age-badge{position:absolute;top:14px;left:14px;background:rgba(0,0,0,.55);padding:6px 14px;border-radius:999px;font-size:18px;font-weight:700;z-index:5}
+  .free-badge{position:absolute;top:14px;right:14px;background:var(--accent2);color:#1a1200;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:700;z-index:5;display:none}
+  .slider-row{display:flex;align-items:center;gap:10px;margin:18px 0 4px;font-size:13px;color:var(--muted)}
+  input[type=range]{flex:1;-webkit-appearance:none;height:8px;border-radius:99px;background:linear-gradient(90deg,#38bdf8,var(--accent),var(--accent2));outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:50%;background:#fff;border:3px solid var(--accent);box-shadow:0 2px 10px rgba(0,0,0,.5)}
+  .ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);padding:0 2px}
+  .thumbs{display:flex;gap:6px;margin:14px 0;flex-wrap:wrap}
+  .thumb{width:calc((100% - 36px)/7);aspect-ratio:1;border-radius:10px;overflow:hidden;position:relative;background:var(--card);cursor:pointer;border:2px solid transparent}
+  .thumb.active{border-color:var(--accent2)}
+  .thumb img{width:100%;height:100%;object-fit:cover}
+  .thumb span{position:absolute;bottom:1px;left:0;right:0;text-align:center;font-size:10px;font-weight:700;text-shadow:0 1px 4px #000}
+  .thumb.locked img{filter:blur(6px) brightness(.6)}
+  button{width:100%;padding:16px;border:none;border-radius:16px;font-size:17px;font-weight:700;cursor:pointer;margin-top:10px}
+  .btn-primary{background:linear-gradient(90deg,var(--accent),#6d28d9);color:#fff}
+  .btn-ghost{background:var(--card);color:var(--text)}
+  button:disabled{opacity:.5}
+  .row{display:flex;gap:10px}.row button{flex:1}
+  #status{text-align:center;color:var(--muted);font-size:14px;min-height:22px;margin-top:12px;line-height:1.5}
+  .note{font-size:12px;color:var(--muted);text-align:center;margin-top:14px;line-height:1.6}
+  input[type=file]{display:none}
+  /* 三級方案卡 */
+  .plans{display:none;flex-direction:column;gap:10px;margin-top:14px}
+  .plan{background:var(--card);border:2px solid transparent;border-radius:16px;padding:14px}
+  .plan.recommended{border-color:var(--accent2)}
+  .plan .head{display:flex;justify-content:space-between;align-items:center}
+  .plan .name{font-size:17px;font-weight:700}
+  .plan .price{font-size:20px;font-weight:800;color:var(--accent2)}
+  .plan .price s{font-size:14px;color:var(--muted);font-weight:400;margin-right:6px}
+  .plan .desc{color:var(--muted);font-size:13px;margin-top:4px;line-height:1.5}
+  .plan button{margin-top:10px;padding:13px;font-size:16px}
+  .tag{background:var(--accent2);color:#1a1200;font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+  .owned{color:#4ade80;font-size:13px;font-weight:700}
+  .age-pick{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px}
+  .age-pick output{font-weight:800;min-width:52px;text-align:right}
+  .topbar{display:flex;justify-content:flex-end}.lang{width:auto;padding:7px 12px;margin:0;border-radius:99px;background:var(--card);color:var(--text);font-size:13px}
+  .steps{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:0 0 14px}.step{background:var(--card);border-radius:99px;padding:7px 10px;font-size:12px;color:var(--muted)}.step b{color:var(--accent2)}
+  .btn-free{background:linear-gradient(90deg,var(--accent2),#f97316);color:#1a1200;display:none}
+</style>
 </head>
-<body style="text-align:center;font-family:sans-serif;padding:20px">
-<h1>Life Slider<br>1歲到99歲</h1>
-<p>上傳一張照片，拉動看自己 1 到 99 歲</p>
-<input type="file" id="up" accept="image/*"><br>
-<img id="photo" style="width:90%;max-width:360px;border-radius:16px;margin:12px 0;display:none">
-<div id="age" style="font-size:32px;font-weight:bold">20 歲 - 免費試看</div>
-<input type="range" id="slider" min="1" max="99" step="3" value="20" style="width:90%">
-<p id="msg">20歲免費看，其他年齡付 1 Pi 解鎖</p>
-<button id="payBtn" style="font-size:22px;padding:14px 22px;border-radius:12px;background:#6d28d9;color:#fff;border:none;width:90%">付 1 Pi 解鎖全部 (Testnet)</button><br><br>
-<button id="testBtn" style="font-size:18px;padding:10px 18px;border-radius:12px;background:#eee;color:#333;border:1px solid #999;width:90%">先測試解鎖，不用付錢</button>
-<p id="status">還沒解鎖</p>
+<body>
+<div class="wrap">
+  <div class="topbar"><button class="lang" id="langBtn">EN</button></div>
+  <h1>🪐 Life Slider</h1>
+  <p class="sub" data-i18n="sub">上傳一張照片，免費看 91 歲的自己！</p>
+  <div class="steps"><span class="step"><b>1</b> <span data-i18n="step1">上傳照片</span></span><span class="step"><b>2</b> <span data-i18n="step2">免費看 91 歲</span></span><span class="step"><b>3</b> <span data-i18n="step3">7 Pi 解鎖一生</span></span></div>
+
+  <div class="stage" id="stage">
+    <div class="placeholder" id="placeholder">
+      <div style="font-size:52px">📸</div>
+      <div data-i18n="placeholder">還沒上傳照片<br>請用正面、光線充足的自拍照</div>
+    </div>
+    <img id="imgA" alt="" style="display:none">
+    <img id="imgB" alt="" style="display:none;opacity:0">
+    <div class="age-badge" id="ageBadge" style="display:none">20 歲</div>
+    <div class="free-badge" id="freeBadge" data-i18n="freeBadge">免費預覽</div>
+    <div class="lock" id="lock">
+      <div class="big">🔒</div>
+      <div id="lockText"></div>
+    </div>
+  </div>
+
+  <div class="slider-row"><span data-i18n="age0">0歲</span><input type="range" id="slider" min="0" max="99" value="91" disabled><span data-i18n="age99">99歲</span></div>
+  <div class="ticks"><span data-i18n="baby">嬰兒</span><span data-i18n="teen">少年</span><span data-i18n="young">青年</span><span data-i18n="mid">中年</span><span data-i18n="old">老年</span><span data-i18n="hundred">百歲</span></div>
+
+  <div class="thumbs" id="thumbs"></div>
+
+  <input type="file" id="fileInput" accept="image/*">
+  <button class="btn-primary" id="uploadBtn" data-i18n="upload">📷 上傳我的照片</button>
+  <button class="btn-free" id="freeBtn" data-i18n="freeBtn">🎁 免費看 91 歲的我</button>
+
+  <!-- 三級定價方案卡（價格與年齡分布要跟後端一致） -->
+  <div class="plans" id="plans">
+    <div class="plan" id="plan-single">
+      <div class="head"><span class="name" data-i18n="singleName">🎯 單張體驗</span><span class="price" data-price></span></div>
+      <p class="desc" data-i18n="singleDesc">AI 生成 1 張，你自己選想看的年齡。</p>
+      <div class="age-pick"><span data-i18n="wantAge">想看</span><input type="range" id="singleAge" min="0" max="99" value="80"><output id="singleAgeOut">80 歲</output></div>
+      <button class="btn-primary" data-buy="single"></button>
+    </div>
+    <div class="plan recommended" id="plan-seven">
+      <div class="head"><span class="name"><span data-i18n="sevenName">🌈 一生拉霸</span><span class="tag" data-i18n="recommended">推薦</span></span><span class="price" data-price></span></div>
+      <p class="desc" data-i18n="sevenDesc">7 個年齡（7～91 歲），拉霸滑看你的一生。</p>
+      <button class="btn-primary" data-buy="seven"></button>
+    </div>
+    <div class="plan" id="plan-fifteen">
+      <div class="head"><span class="name" data-i18n="fifteenName">👑 完整一生</span><span class="price" data-price></span></div>
+      <p class="desc" data-i18n="fifteenDesc">15 個年齡（0～98 歲）＋下載全部＋播放一生。</p>
+      <button class="btn-primary" data-buy="fifteen" style="background:linear-gradient(90deg,var(--accent2),#d97706);color:#1a1200"></button>
+    </div>
+    <p class="note" id="upgradeNote" style="display:none"></p>
+  </div>
+
+  <div class="row">
+    <button class="btn-ghost" id="playBtn" disabled></button>
+    <button class="btn-ghost" id="downloadBtn" disabled></button>
+  </div>
+  <p id="status"></p>
+  <p class="note" data-i18n="privacy">照片只用於生成年齡圖，不會公開。AI 效果僅供娛樂。付款在 Pi Browser 內完成。</p>
+</div>
+
 <script>
-let unlocked=false;
-let piReady=false;
-try{ if(window.Pi){ Pi.init({version:"2.0", sandbox:true}); piReady=true; } }catch(e){ piReady=false; }
-let img=document.getElementById('photo');
-document.getElementById('up').onchange=function(e){let f=e.target.files[0]; if(!f) return; img.src=URL.createObjectURL(f); img.style.display='block';};
-document.getElementById('slider').oninput=function(){let a=this.value; document.getElementById('age').innerText=a+" 歲"; if(a=="20"){document.getElementById('msg').innerText="20歲免費看";} else if(!unlocked){document.getElementById('msg').innerText=a+"歲要先解鎖，付 1 Pi 就可以看全部";} else{document.getElementById('msg').innerText=a+"歲 - 已解鎖";} img.style.filter="grayscale("+Math.min(a*0.8,70)+"%) brightness("+(100-a*0.2)+"%)";};
-function doUnlock(){ unlocked=true; document.getElementById('status').innerText="已解鎖！拉動看 1 到 99 歲"; document.getElementById('msg').innerText="已解鎖，拉動看 1 到 99 歲"; }
-document.getElementById('testBtn').onclick=function(){ doUnlock(); document.getElementById('status').innerText="測試解鎖成功，這是測試用，正式版會收 1 Pi"; };
-document.getElementById('payBtn').onclick=async function(){
- document.getElementById('status').innerText="正在連 Pi，請稍等...";
- if(!piReady){ document.getElementById('status').innerText="現在不是在 Pi Browser 裡，Pi 付錢按了沒反應是正常的。先點下面測試解鎖看效果，要正式付錢一定要用 Pi Browser 開這個網址。"; return; }
- try{
-  await Pi.authenticate(['payments'],()=>{});
-  await Pi.createPayment({amount:1,memo:"Life Slider 解鎖全部",metadata:{type:"unlock"}},{onReadyForServerApproval:function(id){document.getElementById('status').innerText="等伺服器確認...";},onReadyForServerCompletion:function(id,tx){doUnlock();},onCancel:function(id){document.getElementById('status').innerText="你取消了付款";},onError:function(e){document.getElementById('status').innerText="付款錯誤："+e;}});
- }catch(e){ document.getElementById('status').innerText="Pi 還沒接上："+e+"，先用測試解鎖看效果"; }
+/* ================= 設定區（上線前改這裡） ================= */
+const CONFIG = {
+  API_BASE: "https://pi-life-slider.s8055kimo.workers.dev",                // 後端 Worker 網址，例 "https://pi-life-slider.xxx.workers.dev"；同網域部署留空
+  SANDBOX: false,               // 測試時 true（Testnet/Sandbox），正式上線改 false
+  FREE_AGE: 91,                // Pi Next 免費預覽年齡（AI 生成，後端限次）
+  /* 三級定價：價格要跟後端 PRICE_*_PI 一致；ages 要跟後端 PLAN_DEFS 一致 */
+  PLANS: {
+    single:  { tier: 1, price: 1,  label: "單張體驗", ages: null }, // 自選年齡
+    seven:   { tier: 2, price: 7,  label: "一生拉霸", ages: [7, 21, 35, 49, 63, 77, 91] },
+    fifteen: { tier: 3, price: 15, label: "完整一生", ages: [0, 7, 14, 21, 28, 35, 42, 49, 56, 63, 70, 77, 84, 91, 98] },
+  },
 };
+/* ===================================================== */
+
+const $ = id => document.getElementById(id);
+const state = {
+  photoDataUrl: null,
+  photoHash: null,
+  generated: {},       // {age: url}
+  paidPi: 0,           // 這張照片已付總額（後端回傳，升級折抵用）
+  highestTier: 0,
+  accessToken: null,
+  username: null,
+  playing: null,
+  busy: false,
+  freePreview: null,
+  lang: (navigator.language || "zh").toLowerCase().startsWith("zh") ? "zh" : "en",
+};
+
+function setStatus(msg){ $("status").textContent = msg; }
+const fmtPi = n => (Math.round(n * 100) / 100).toString();
+const I18N = {
+  zh:{sub:"上傳一張照片，免費看 91 歲的自己！",step1:"上傳照片",step2:"免費看 91 歲",step3:"7 Pi 解鎖一生",
+    placeholder:"還沒上傳照片<br>請用正面、光線充足的自拍照",freeBadge:"免費預覽",age0:"0歲",age99:"99歲",baby:"嬰兒",teen:"少年",young:"青年",mid:"中年",old:"老年",hundred:"百歲",
+    upload:"📷 上傳我的照片",freeBtn:"🎁 免費看 91 歲的我",singleName:"🎯 單張體驗",singleDesc:"AI 生成 1 張，你自己選想看的年齡。",wantAge:"想看",
+    sevenName:"🌈 一生拉霸",recommended:"推薦",sevenDesc:"7 個年齡（7～91 歲），拉霸滑看你的一生。",fifteenName:"👑 完整一生",fifteenDesc:"15 個年齡（0～98 歲）＋下載全部＋播放一生。",
+    privacy:"照片只用於生成年齡圖，不會公開。AI 效果僅供娛樂。付款在 Pi Browser 內完成。",age:"歲",play:"▶ 播放我的一生",stop:"⏸ 停止播放",download:"⬇ 下載全部",
+    openPi:"⚠ 請在 Pi Browser 裡開啟本頁，才能登入與付款。",loginFail:"Pi 登入失敗，請確認在 Pi Browser 內開啟。",serverErr:"伺服器錯誤 ",
+    uploaded:"照片好了！點「免費看 91 歲的我」🎁",welcome:"歡迎回來！這張照片已付 {n} Pi，升級只補差價。",owned:"✅ 已解鎖",ageOwned:"✅ 這個年齡已生成，拉霸看",freeFill:"免費補生成",
+    upgradeBtn:"🔓 補 {n} Pi 升級{label}",buyBtn:"🔓 付 {n} Pi {label}",paidNote:"你已付 {n} Pi，升級更高方案只補差價，已生成的年齡不會重複收費。",
+    lockSingle:"升級 7 Pi 可拉霸看全部年齡（只補 6 Pi）",lockFree:"先免費看 91 歲，再決定要不要解鎖一生",lockPlan:"付 7 Pi 解鎖 7 個年齡拉霸",
+    generatingFree:"AI 正在生成 91 歲的你，約需半分鐘…",freeDone:"🎉 這是 91 歲的你！付 7 Pi 解鎖 7～91 歲完整拉霸。",freeLeft:"（免費預覽已用 {used}/{limit}）",
+    paying:"開啟 Pi 付款…",cancelled:"你取消了付款",payErr:"付款發生錯誤",noPi:"無法連接 Pi，請在 Pi Browser 開啟",
+    generating:"付款完成！AI 正在生成 {n} 張，約需 1 分鐘，請不要關閉頁面…",singleDone:"🎉 生成完成！這是 {age} 歲的你。升級 7 Pi 只補 6 Pi。",unlockDone:"🎉 解鎖完成！拉動滑桿看你的一生。",
+    recover:"（若已付款但未解鎖，重新上傳同一張照片即可恢復，不會重複收費）",makingPoster:"正在拼製一生全覽圖…",posterDone:"⬇ 一生全覽圖下載完成！",posterFail:"下載失敗，可長按圖片逐張另存。",
+    singleLabel:"單張體驗",sevenLabel:"一生拉霸",fifteenLabel:"完整一生"},
+  en:{sub:"Upload one photo. See yourself at 91 — free!",step1:"Upload photo",step2:"Free age 91",step3:"Unlock life · 7 Pi",
+    placeholder:"No photo yet<br>Use a clear, front-facing selfie",freeBadge:"Free preview",age0:"Age 0",age99:"Age 99",baby:"Baby",teen:"Teen",young:"Young",mid:"Midlife",old:"Senior",hundred:"100",
+    upload:"📷 Upload my photo",freeBtn:"🎁 See me at 91 — free",singleName:"🎯 One photo",singleDesc:"AI makes 1 photo at an age you choose.",wantAge:"Age",
+    sevenName:"🌈 Life Slider",recommended:"Best",sevenDesc:"7 ages (7–91). Slide through your whole life.",fifteenName:"👑 Full life",fifteenDesc:"15 ages (0–98) + download all + play my life.",
+    privacy:"Your photo is only used to generate age images and is not published. AI results are for fun. Payment happens inside Pi Browser.",age:"",play:"▶ Play my life",stop:"⏸ Stop",download:"⬇ Download all",
+    openPi:"⚠ Open this page in Pi Browser to sign in and pay.",loginFail:"Pi sign-in failed. Please open in Pi Browser.",serverErr:"Server error ",
+    uploaded:"Photo ready! Tap “See me at 91 — free” 🎁",welcome:"Welcome back! You paid {n} Pi for this photo; upgrades only cost the difference.",owned:"✅ Unlocked",ageOwned:"✅ Already generated — slide to view",freeFill:"Generate free",
+    upgradeBtn:"🔓 Pay {n} Pi more · {label}",buyBtn:"🔓 Pay {n} Pi · {label}",paidNote:"You paid {n} Pi. Upgrades only cost the difference; generated ages are never charged twice.",
+    lockSingle:"Upgrade for 6 Pi more to slide through all ages",lockFree:"See age 91 free first, then decide",lockPlan:"Pay 7 Pi to unlock the 7-age slider",
+    generatingFree:"AI is creating you at 91… about 30 seconds",freeDone:"🎉 This is you at 91! Pay 7 Pi to unlock ages 7–91.",freeLeft:" (free previews used {used}/{limit})",
+    paying:"Opening Pi payment…",cancelled:"Payment cancelled",payErr:"Payment error",noPi:"Cannot connect to Pi. Open in Pi Browser.",
+    generating:"Paid! AI is generating {n} photos, about 1 minute. Keep this page open…",singleDone:"🎉 Done! This is you at {age}. Upgrade to Life Slider for 4 Pi more.",unlockDone:"🎉 Unlocked! Slide through your life.",
+    recover:" (If paid but not unlocked, re-upload the same photo to restore — no double charge.)",makingPoster:"Making your life poster…",posterDone:"⬇ Life poster downloaded!",posterFail:"Download failed. Long-press images to save them.",
+    singleLabel:"One photo",sevenLabel:"Life Slider",fifteenLabel:"Full life"}
+};
+function t(key, vars){
+  let text = (I18N[state.lang] && I18N[state.lang][key]) || I18N.zh[key] || key;
+  for (const [k,v] of Object.entries(vars || {})) text = text.replaceAll("{"+k+"}", v);
+  return text;
+}
+function planLabel(key){ return t(key + "Label"); }
+function applyLang(){
+  document.documentElement.lang = state.lang === "zh" ? "zh-Hant" : "en";
+  document.querySelectorAll("[data-i18n]").forEach(el => el.innerHTML = t(el.dataset.i18n));
+  $("langBtn").textContent = state.lang === "zh" ? "EN" : "中文";
+  $("singleAgeOut").textContent = $("singleAge").value + (state.lang === "zh" ? " 歲" : "");
+  refreshPlans(); if (state.photoDataUrl) { buildThumbs(); render(+$("slider").value); }
+}
+
+
+/** 某方案現在還需付多少（升級折抵，與後端 amountDue 同邏輯） */
+function dueFor(planKey){
+  const plan = CONFIG.PLANS[planKey];
+  if (planKey === "single"){
+    const age = +$("singleAge").value;
+    return state.generated[age] ? 0 : plan.price; // 已生成過的年齡不重複收費；加買新年齡付 1 Pi
+  }
+  return Math.max(0, Math.round((plan.price - state.paidPi) * 100) / 100);
+}
+
+/* ---------- Pi SDK ---------- */
+async function initPi(){
+  if (!window.Pi) { setStatus(t("openPi")); return false; }
+  try {
+    await Pi.init({ version: "2.0", sandbox: CONFIG.SANDBOX });
+    const auth = await Pi.authenticate(["username", "payments"], onIncompletePayment);
+    state.accessToken = auth.accessToken;
+    state.username = auth.user && auth.user.username;
+    return true;
+  } catch(e){
+    console.error(e);
+    setStatus(t("loginFail"));
+    return false;
+  }
+}
+async function onIncompletePayment(payment){
+  try {
+    if (payment && payment.identifier && payment.transaction && payment.transaction.txid) {
+      await api("/api/payments/complete", { paymentId: payment.identifier, txid: payment.transaction.txid });
+    }
+  } catch(e){ console.warn("incomplete payment handle failed", e); }
+}
+
+async function api(path, body){
+  const res = await fetch(CONFIG.API_BASE + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json",
+               ...(state.accessToken ? { Authorization: "Bearer " + state.accessToken } : {}) },
+    body: JSON.stringify(body || {}),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || (t("serverErr") + res.status));
+    err.data = data; // 部分生成失敗時後端會附上已生成的圖
+    throw err;
+  }
+  return data;
+}
+
+async function sha256Hex(text){
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+/* ---------- 照片上傳與壓縮 ---------- */
+$("uploadBtn").onclick = () => $("fileInput").click();
+$("fileInput").onchange = e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const img = new Image();
+  img.onload = async () => {
+    const scale = Math.min(1, 1024 / Math.max(img.width, img.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    state.photoDataUrl = c.toDataURL("image/jpeg", 0.85);
+    state.photoHash = await sha256Hex(state.photoDataUrl);
+    state.generated = {}; state.paidPi = 0; state.highestTier = 0; state.freePreview = null;
+    $("placeholder").style.display = "none";
+    $("slider").disabled = false;
+    $("slider").value = CONFIG.FREE_AGE;
+    $("plans").style.display = "flex";
+    $("freeBtn").style.display = "block"; $("freeBtn").disabled = false;
+    refreshPlans(); buildThumbs(); render(+$("slider").value);
+    setStatus(t("uploaded"));
+    URL.revokeObjectURL(img.src);
+    restoreEntitlement(); // 若這張照片買過，恢復已生成圖與折抵價格
+  };
+  img.src = URL.createObjectURL(file);
+};
+
+/** 向後端查這張照片已付/已生成（換裝置或重整後恢復） */
+async function restoreEntitlement(){
+  try {
+    if (!state.accessToken && !(await initPi())) return;
+    const data = await api("/api/entitlement", { photoHash: state.photoHash });
+    if (data.freePreview) state.freePreview = data.freePreview;
+    if (data.paidPi > 0 || Object.keys(data.images || {}).length){
+      state.generated = data.images || {};
+      state.paidPi = data.paidPi;
+      state.highestTier = data.highestTier;
+      if (state.generated[CONFIG.FREE_AGE]) $("freeBtn").style.display = "none";
+      refreshPlans(); buildThumbs(); render(+$("slider").value);
+      setStatus(state.paidPi > 0 ? t("welcome", { n: fmtPi(state.paidPi) }) : t("freeDone"));
+    }
+  } catch(e){ console.warn("entitlement check failed", e); }
+}
+
+/* ---------- 方案卡顯示（含折抵後價格） ---------- */
+function refreshPlans(){
+  for (const [key, plan] of Object.entries(CONFIG.PLANS)){
+    const card = $("plan-" + key);
+    const due = dueFor(key);
+    const owned = key !== "single" && state.highestTier >= plan.tier;
+    card.querySelector("[data-price]").innerHTML =
+      due < plan.price && due > 0
+        ? `<s>${plan.price} Pi</s>${fmtPi(due)} Pi`
+        : `${plan.price} Pi`;
+    const btn = card.querySelector("[data-buy]");
+    if (owned){
+      btn.textContent = t("owned");
+      btn.disabled = true;
+    } else if (due === 0){
+      btn.textContent = key === "single" ? t("ageOwned") : t("freeFill");
+      btn.disabled = state.busy;
+    } else {
+      btn.textContent = state.paidPi > 0 && key !== "single"
+        ? t("upgradeBtn", { n: fmtPi(due), label: planLabel(key) })
+        : t("buyBtn", { n: fmtPi(due), label: planLabel(key) });
+      btn.disabled = state.busy;
+    }
+  }
+  const note = $("upgradeNote");
+  if (state.paidPi > 0){
+    note.style.display = "block";
+    note.textContent = t("paidNote", { n: fmtPi(state.paidPi) });
+  } else note.style.display = "none";
+  const isTop = state.highestTier >= 3;
+  $("playBtn").disabled = !isTop;
+  $("downloadBtn").disabled = !isTop;
+  $("playBtn").textContent = t("play") + (isTop ? "" : "（15 Pi）");
+  $("downloadBtn").textContent = t("download") + (isTop ? "" : "（15 Pi）");
+}
+$("singleAge").oninput = e => {
+  $("singleAgeOut").textContent = e.target.value + (state.lang === "zh" ? " 歲" : "");
+  refreshPlans();
+};
+
+/* ---------- 年齡圖漸變顯示 ---------- */
+function sortedAges(){ return Object.keys(state.generated).map(Number).sort((a, b) => a - b); }
+
+/** 某年齡是否已解鎖：已生成（含免費 91 歲）、或買了拉霸方案（tier>=2）全段漸變 */
+function isUnlockedAge(age){
+  if (state.generated[age]) return true;
+  return state.highestTier >= 2 && sortedAges().length >= 2;
+}
+
+function layersFor(age){
+  const ages = sortedAges();
+  if (!ages.length || (state.highestTier < 2 && !state.generated[age]))
+    return [state.generated[age] || state.photoDataUrl, null, 0];
+  const pts = ages.map(a => [a, state.generated[a]]);
+  if (age <= pts[0][0]) return [pts[0][1], null, 0];
+  if (age >= pts[pts.length - 1][0]) return [pts[pts.length - 1][1], null, 0];
+  for (let i = 0; i < pts.length - 1; i++){
+    const [a1, u1] = pts[i], [a2, u2] = pts[i + 1];
+    if (age >= a1 && age <= a2) return [u1, u2, (age - a1) / (a2 - a1)];
+  }
+  return [pts[0][1], null, 0];
+}
+
+function render(age){
+  if (!state.photoDataUrl) return;
+  const unlocked = isUnlockedAge(age);
+  const [a, b, t] = layersFor(age);
+  const imgA = $("imgA"), imgB = $("imgB");
+  imgA.style.display = "block"; if (imgA.src !== a) imgA.src = a;
+  if (b && unlocked){ imgB.style.display = "block"; if (imgB.src !== b) imgB.src = b; imgB.style.opacity = t; }
+  else { imgB.style.display = "none"; imgB.style.opacity = 0; }
+  let filter = "";
+  if (unlocked && state.highestTier >= 2 && age < 7) filter = "brightness(1.08) saturate(1.1)";
+  if (unlocked && state.highestTier >= 2 && age > 91) filter = "grayscale(.35) contrast(.95)";
+  if (!unlocked) filter = "blur(14px) brightness(.65)";
+  imgA.style.filter = filter;
+  $("ageBadge").style.display = "block";
+  $("ageBadge").textContent = state.lang === "zh" ? age + " 歲" : "Age " + age;
+  const isFree = age === CONFIG.FREE_AGE && !!state.generated[age] && state.paidPi === 0;
+  $("freeBadge").style.display = isFree ? "block" : "none";
+  $("lock").style.display = unlocked ? "none" : "flex";
+  $("lockText").textContent = state.highestTier === 1 ? t("lockSingle")
+    : (!state.generated[CONFIG.FREE_AGE] ? t("lockFree") : t("lockPlan"));
+  document.querySelectorAll(".thumb").forEach(el =>
+    el.classList.toggle("active", Math.abs(+el.dataset.age - age) <= 7));
+}
+$("slider").oninput = e => render(+e.target.value);
+
+function buildThumbs(){
+  const box = $("thumbs"); box.innerHTML = "";
+  // 已生成的年齡顯示真圖；未買拉霸方案時預覽 7 張方案的年齡位置（上鎖）
+  const ages = sortedAges().length ? sortedAges() : CONFIG.PLANS.seven.ages;
+  ages.forEach(age => {
+    const d = document.createElement("div");
+    const has = !!state.generated[age];
+    d.className = "thumb" + (has ? "" : " locked");
+    d.dataset.age = age;
+    d.innerHTML = `<img src="${state.generated[age] || state.photoDataUrl}"><span>${age}${state.lang === "zh" ? "歲" : ""}${has ? "" : " 🔒"}</span>`;
+    d.onclick = () => { $("slider").value = age; render(age); };
+    box.appendChild(d);
+  });
+}
+
+/* ---------- 免費預覽：91 歲（後端限次） ---------- */
+$("freeBtn").onclick = async () => {
+  if (!state.photoDataUrl || state.busy) return;
+  if (state.generated[CONFIG.FREE_AGE]) { $("slider").value = CONFIG.FREE_AGE; render(CONFIG.FREE_AGE); return; }
+  state.busy = true; $("freeBtn").disabled = true; refreshPlans();
+  try {
+    if (!state.accessToken && !(await initPi())) throw new Error(t("noPi"));
+    setStatus(t("generatingFree"));
+    const data = await api("/api/free-preview", { image: state.photoDataUrl });
+    applyResult(data);
+    $("slider").value = CONFIG.FREE_AGE; render(CONFIG.FREE_AGE);
+    const fp = data.freePreview;
+    setStatus(t("freeDone") + (fp ? t("freeLeft", fp) : ""));
+  } catch(e) {
+    console.error(e);
+    if (e.data && e.data.freePreview) state.freePreview = e.data.freePreview;
+    setStatus("⚠ " + (e.message || e));
+  } finally {
+    state.busy = false;
+    $("freeBtn").disabled = !!state.generated[CONFIG.FREE_AGE];
+    refreshPlans();
+  }
+};
+
+/* ---------- 付款 + 生成 ---------- */
+document.querySelectorAll("[data-buy]").forEach(btn =>
+  btn.onclick = () => buyPlan(btn.dataset.buy));
+
+async function buyPlan(planKey){
+  if (!state.photoDataUrl || state.busy) return;
+  const plan = CONFIG.PLANS[planKey];
+  const selectedAge = planKey === "single" ? +$("singleAge").value : null;
+  const due = dueFor(planKey);
+  state.busy = true; refreshPlans();
+  try {
+    if (!state.accessToken && !(await initPi())) throw new Error(t("noPi"));
+
+    let paymentId = null;
+    if (due > 0){
+      setStatus(t("paying"));
+      paymentId = await new Promise((resolve, reject) => {
+        Pi.createPayment(
+          {
+            amount: due,
+            memo: `Life Slider ${planLabel(planKey)}`,
+            metadata: { plan: planKey, selectedAge, photoHash: state.photoHash },
+          },
+          {
+            onReadyForServerApproval: async (pid) => {
+              try { await api("/api/payments/approve", { paymentId: pid }); }
+              catch(e){ reject(e); }
+            },
+            onReadyForServerCompletion: async (pid, txid) => {
+              try {
+                await api("/api/payments/complete", { paymentId: pid, txid });
+                resolve(pid);
+              } catch(e){ reject(e); }
+            },
+            onCancel: () => reject(new Error(t("cancelled"))),
+            onError: (err) => reject(err instanceof Error ? err : new Error(t("payErr"))),
+          }
+        );
+      });
+    }
+
+    const count = planKey === "single" ? 1 : plan.ages.length;
+    setStatus(t("generating", { n: count }));
+    try {
+      const data = await api("/api/generate",
+        { paymentId, plan: planKey, selectedAge, image: state.photoDataUrl });
+      applyResult(data);
+      setStatus(planKey === "single" ? t("singleDone", { age: selectedAge }) : t("unlockDone"));
+      if (planKey === "single"){ $("slider").value = selectedAge; render(selectedAge); }
+    } catch(e) {
+      if (e.data && e.data.images) applyResult(e.data); // 部分成功先顯示
+      throw e;
+    }
+  } catch(e){
+    console.error(e);
+    setStatus("⚠ " + (e.message || e) + t("recover"));
+  } finally {
+    state.busy = false; refreshPlans();
+  }
+}
+
+function applyResult(data){
+  if (data.freePreview) state.freePreview = data.freePreview;
+  if (data.images) state.generated = data.images;
+  if (state.generated[CONFIG.FREE_AGE]) $("freeBtn").style.display = "none";
+  if (data.paidPi != null) state.paidPi = data.paidPi;
+  if (data.highestTier != null) state.highestTier = data.highestTier;
+  buildThumbs(); refreshPlans(); render(+$("slider").value);
+}
+
+/* ---------- 播放 / 下載全部（15 Pi 專屬） ---------- */
+$("playBtn").onclick = () => {
+  if (state.highestTier < 3) return;
+  if (state.playing){ clearInterval(state.playing); state.playing = null; $("playBtn").textContent = t("play"); return; }
+  let age = 0; $("playBtn").textContent = t("stop");
+  state.playing = setInterval(() => {
+    $("slider").value = age; render(age);
+    if (++age > 99){ clearInterval(state.playing); state.playing = null; $("playBtn").textContent = t("play"); }
+  }, 90);
+};
+
+$("downloadBtn").onclick = async () => {
+  if (state.highestTier < 3) return;
+  // 把 15 張拼成一張「一生全覽圖」下載（逐張下載會被瀏覽器擋）
+  const ages = CONFIG.PLANS.fifteen.ages.filter(a => state.generated[a]);
+  const cols = 5, rows = Math.ceil(ages.length / cols);
+  const cw = 360, ch = 480;
+  const c = document.createElement("canvas");
+  c.width = cols * cw; c.height = rows * ch;
+  const ctx = c.getContext("2d");
+  const load = src => new Promise((res, rej) => {
+    const i = new Image(); i.crossOrigin = "anonymous";
+    i.onload = () => res(i); i.onerror = rej; i.src = src;
+  });
+  try {
+    setStatus(t("makingPoster"));
+    for (let i = 0; i < ages.length; i++){
+      const img = await load(state.generated[ages[i]]);
+      const x = (i % cols) * cw, y = Math.floor(i / cols) * ch;
+      ctx.drawImage(img, x, y, cw, ch);
+      ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(x + 12, y + 12, 110, 44);
+      ctx.fillStyle = "#fff"; ctx.font = "bold 28px sans-serif";
+      ctx.fillText(state.lang === "zh" ? ages[i] + " 歲" : "Age " + ages[i], x + 26, y + 44);
+    }
+    const link = document.createElement("a");
+    link.download = "life-slider-all-ages.jpg";
+    link.href = c.toDataURL("image/jpeg", 0.9);
+    link.click();
+    setStatus(t("posterDone"));
+  } catch(e){ setStatus(t("posterFail")); }
+};
+
+$("langBtn").onclick = () => { state.lang = state.lang === "zh" ? "en" : "zh"; applyLang(); };
+applyLang();
+/* 進頁面自動 Pi 登入（Pi Browser 內無需註冊；不在 Pi Browser 時只提示） */
+initPi();
 </script>
 </body>
 </html>
